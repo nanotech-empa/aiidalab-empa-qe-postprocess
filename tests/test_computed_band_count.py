@@ -203,7 +203,7 @@ def test_real_visible_form_prepares_both_builder_counts_without_submission(
     assert submitted[1].unfolding_parameters["ib_end"] == 40
     assert builder.parameters["SYSTEM"]["nbnd"] == 32
     widget.computed_bands.value = -1
-    with pytest.raises(RuntimeError, match="was not loaded"):
+    with pytest.raises(RuntimeError, match="nonnegative integer"):
         widget.prepare()
     assert widget.state == {} and len(submitted) == 2
     assert source_params.get_dict() == original

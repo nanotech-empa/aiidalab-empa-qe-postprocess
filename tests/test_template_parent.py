@@ -96,16 +96,23 @@ def test_actual_widget_revalidates_and_passes_scf_parent_to_real_workflow_builde
         assert builder.parameters.get_dict() == calc.inputs.parameters.get_dict()
         assert builder.unfolding_parameters["labels"] == ["G", "M"]
         widget.matrix.value = "[[0,0,0],[0,1,0],[0,0,1]]"
-        with pytest.raises(RuntimeError, match="was not loaded"):
+        with pytest.raises(RuntimeError, match="Singular matrix"):
             widget.prepare()
+        assert "Singular matrix" in widget.status.value
         assert widget.state == {} and len(submissions) == 1
     finally:
         close(widget)
 
 
-@pytest.mark.parametrize("spacing", [0, -0.4])
-def test_invalid_spacing_after_valid_load_cannot_submit(source, monkeypatch, spacing):
-    """An edited draft must not turn nonpositive spacing into millions of points."""
+@pytest.mark.parametrize(
+    "attribute, invalid, reason",
+    [
+        ("kpoint_spacing", 0, "finite and strictly positive"),
+        ("kpoint_spacing", -0.4, "finite and strictly positive"),
+        ("path", "G UNKNOWN", "Unknown k-point labels"),
+    ],
+)
+def test_invalid_edit_after_valid_load_cannot_submit(source, monkeypatch, attribute, invalid, reason):
     monkeypatch.setattr(unfolding, "_widgets_base_code_selector", lambda *a, **k: ipw.Text())
     submissions = []
     monkeypatch.setattr(unfolding, "submit", lambda builder: submissions.append(builder))
@@ -121,15 +128,18 @@ def test_invalid_spacing_after_valid_load_cannot_submit(source, monkeypatch, spa
         widget.validate()
         assert widget.state["template_uuid"] == calc.uuid
 
-        widget.kpoint_spacing.value = spacing
-        assert "finite and strictly positive" in widget.segment_counts.value
-        with pytest.raises(RuntimeError, match="was not loaded"):
+        control = getattr(widget, attribute)
+        original = control.value
+        control.value = invalid
+        assert reason in widget.segment_counts.value
+        with pytest.raises(RuntimeError, match=reason):
             widget.prepare()
+        assert reason in widget.status.value
         assert widget.state == {}
         assert submissions == []
         assert calc.inputs.parameters.get_dict() == before
 
-        widget.kpoint_spacing.value = 0.4
+        control.value = original
         widget.validate()
         assert widget.state["template_uuid"] == calc.uuid
         assert widget.state["segment_counts"] == [5]
