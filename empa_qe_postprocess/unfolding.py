@@ -789,7 +789,7 @@ class SubmissionWidget(ipw.VBox):
         except Exception as exc:
             self.band_window.value = f"Cannot estimate band window yet: {type(exc).__name__}: {exc}"
 
-    def validate(self, _=None):
+    def validate(self, _=None, *, raise_on_error=False):
         self.details.clear_output()
         previous_template = self.state.get("template_uuid")
         self.state = {}
@@ -868,15 +868,15 @@ class SubmissionWidget(ipw.VBox):
             html_status(self.status, "err", f"<b>Validation failed:</b> {type(exc).__name__}: {exc}")
             with self.details:
                 print(f"Validation failed: {type(exc).__name__}: {exc}")
+            if raise_on_error:
+                raise RuntimeError(str(exc)) from exc
 
 
     def prepare(self, _=None):
         try:
             # Always re-read the visible widget values before submission.
             # Otherwise changing the path after validation would submit stale state.
-            self.validate()
-            if not self.state:
-                raise RuntimeError("QE calculation was not loaded; click Load QE calculation first.")
+            self.validate(raise_on_error=True)
             template = self._template_calculation()
             reference_spin = self._chosen_reference_spin(template)
             matrix = np.array(self.state["matrix"], dtype=int)
